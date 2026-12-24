@@ -39,6 +39,10 @@ jobs:
         shell: pwsh
         run: dotnet build Island.csproj -c Release --nologo
 
+      - name: Clipboard history regression tests (synthetic settings dir)
+        shell: pwsh
+        run: dotnet run --project tests/ClipboardStoreTests/ClipboardStoreTests.csproj -c Release
+
       - name: Upload build artifact (unsigned)
         uses: actions/upload-artifact@v4
         with:

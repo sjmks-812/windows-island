@@ -28,6 +28,7 @@ namespace Island
 
         private readonly SettingsStore _settings;
         private readonly List<Item> _items = new List<Item>();
+        private int _pushVersion;
 
         public ClipboardStore(SettingsStore settings)
         {
@@ -46,6 +47,12 @@ namespace Island
             }
         }
         public int RecentCount { get { return _items.Count - PinnedCount; } }
+
+        /// <summary>
+        /// 每次有新文字成功入历史（新复制，或把已有条目重新提到最前）就 +1。
+        /// 页面用它判断"有新记录"，不能靠 Items.Count：未固定满 30 条后新记录会顶掉最旧一条，条数不再增长。
+        /// </summary>
+        public int PushVersion { get { return _pushVersion; } }
 
         public event Action Changed;
 
@@ -73,8 +80,14 @@ namespace Island
                 if (r == null || string.IsNullOrEmpty(r.Text)) continue;
                 _items.Add(new Item { Text = r.Text, At = r.At ?? "", Pinned = r.Pinned });
             }
-            // 固定条目前置（持久化时已经这么排；这里兜底手改 json 的情况）
-            _items.Sort((a, b) => b.Pinned.CompareTo(a.Pinned));
+            // 固定条目前置（持久化时已经这么排；这里兜底手改 json 的情况）。
+            // 用稳定分组而不是 List.Sort：后者不稳定，会把同组内"新 → 旧"的顺序打乱
+            // （30 条历史重载后变成 35, 08, 09, …, 34, 07, 06）。
+            var ordered = new List<Item>(_items.Count);
+            for (int i = 0; i < _items.Count; i++) if (_items[i].Pinned) ordered.Add(_items[i]);
+            for (int i = 0; i < _items.Count; i++) if (!_items[i].Pinned) ordered.Add(_items[i]);
+            _items.Clear();
+            _items.AddRange(ordered);
         }
 
         /// <summary>从设置里重新读一遍（导入配置后用），并通知页面重画。</summary>
@@ -114,6 +127,7 @@ namespace Island
             while (insertAt < _items.Count && _items[insertAt].Pinned) insertAt++;
             _items.Insert(insertAt, item);
             Trim();
+            _pushVersion++;
             Save();
             Fire();
             return true;
@@ -172,14 +186,21 @@ namespace Island
             Fire();
         }
 
+        /// <summary>
+        /// 只保留最新的 MaxRecent 条未固定记录（固定项不占名额）。
+        /// 列表顺序是固定区在前、未固定区按"新 → 旧"排列，所以必须**从头**数未固定条目：
+        /// 超出上限的是尾部那些更旧的。旧实现从尾部往前数并 RemoveAt(i)，会把刚插入的最前面一条
+        /// 当成第 31 条删掉——历史满 30 条后，新复制的文字就再也进不了历史了。
+        /// </summary>
         private void Trim()
         {
             int recent = 0;
-            for (int i = _items.Count - 1; i >= 0; i--)
+            for (int i = 0; i < _items.Count; )
             {
-                if (_items[i].Pinned) continue;
+                if (_items[i].Pinned) { i++; continue; }
                 recent++;
-                if (recent > MaxRecent) _items.RemoveAt(i);
+                if (recent > MaxRecent) _items.RemoveAt(i);   // 更旧的未固定项；后面的条目左移，i 不前进
+                else i++;
             }
         }
 

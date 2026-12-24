@@ -32,6 +32,11 @@
     <Compile Include="src/**/*.cs" />
   </ItemGroup>
 
+  <!-- tests/ClipboardStoreTests 直接测内部的 ClipboardStore / ShelfPage -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClipboardStoreTests" />
+  </ItemGroup>
+
   <!-- 真实 DSH 桥接随构建复制到输出目录 bridge\；岛从程序目录即可自动启动它 -->
   <ItemGroup>
     <None Update="bridge\bridge.mjs" CopyToOutputDirectory="PreserveNewest" />

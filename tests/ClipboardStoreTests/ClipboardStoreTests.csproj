@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ClipboardStoreTests</AssemblyName>
+    <RootNamespace>ClipboardStoreTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 引用真实应用程序集，直接测 ClipboardStore / ShelfPage（InternalsVisibleTo 见 Island.csproj） -->
+    <ProjectReference Include="..\..\Island.csproj" />
+  </ItemGroup>
+
+</Project>

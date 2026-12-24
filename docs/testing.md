@@ -11,6 +11,9 @@ node tests\checks.mjs
 # 真实 DSH 桥接的合成 DSH_HOME 自动化测试（需要 Node 22.15+；约 5–10 秒）
 node tests\bridge.mjs
 
+# 剪贴板历史回归测试（需要 .NET 10 SDK；约 10–20 秒；只用临时 ISLAND_SETTINGS_DIR）
+dotnet run --project tests\ClipboardStoreTests\ClipboardStoreTests.csproj -c Release
+
 # 构建（0 error / 0 warning 为预期）
 dotnet build Island.csproj -c Release
 
@@ -123,6 +126,14 @@ node .tools\verify.mjs --json                   # stdout 只留 JSON（进度走
 2. `node tests/checks.mjs`（数据 / mock 自检）；
 3. `node tests/bridge.mjs`（真实 `bridge/bridge.mjs` 合成 DSH_HOME 测试，72 checks）；
 4. `dotnet build Island.csproj -c Release --nologo`（Release 构建；`bridge\bridge.mjs` 等由 csproj 复制到输出 `bridge\`）；
-5. 上传 `bin/Release/net10.0-windows/` 为 artifact（未签名；内含 `bridge\`，解压/下载后即可由 `Island.exe` 自动启动真实桥接）。
+5. `dotnet run --project tests/ClipboardStoreTests/ClipboardStoreTests.csproj -c Release`（剪贴板历史回归测试，42 checks）；
+6. 上传 `bin/Release/net10.0-windows/` 为 artifact（未签名；内含 `bridge\`，解压/下载后即可由 `Island.exe` 自动启动真实桥接）。
 
 `verify.mjs` **不在 CI 运行**（需要交互式桌面、真实窗口矩形与屏幕 DPI）；请在提交涉及动画 / 几何 / 切页 / 设置往返的改动时本地跑并在 PR 中贴出结果（`5 passed, 0 failed` 与耗时 / 关键数值）。`tests/SMOKE.md` 同理人工执行；在 PR 描述里写清验证方式与未验证项即可。
+
+## 9. `tests/ClipboardStoreTests/`（剪贴板历史回归测试）
+
+C# 控制台测试工程（`net10.0-windows`、`UseWPF`），通过 `ProjectReference` 引用真实应用程序集（`Island.csproj` 以 `InternalsVisibleTo` 开放内部类型给测试），**不读取也不写入真实 `settings.json`**（仅用临时 `ISLAND_SETTINGS_DIR`，结束后删除）。共 42 checks，覆盖：
+
+- **数据层 `ClipboardStore`**：未固定满 30 条后新复制保留最新 30 条、淘汰最旧的（不再是旧实现那样保留最旧 30 条并删掉新记录）；`settings.json` 重载后顺序不变；固定 2 条 / 固定满 20 条时固定项不占未固定名额；满额时再次复制已有条目提到最前、去重、不丢失；`PushVersion` 只在成功记入时递增。
+- **界面层 `ShelfPage.RefreshClipboard`**：在 STA 线程创建真实 WPF 控件（不显示窗口、不抢焦点），验证未固定满 30 条且滚到底部后新复制 c-31 会滚回顶部并显示在首行；满额时再次复制已有条目同样可见；固定 20 条 + 未固定 30 条时滚到底部再复制会滚过固定区、让最新未固定项出现在首行。这是对「新复制的内容无法出现在粘贴板上」的回归保护。

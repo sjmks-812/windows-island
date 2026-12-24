@@ -40,7 +40,7 @@ namespace Island
         private int _first;                // 文件轮播起点
         private int _clipFirst;            // 剪贴板滚动起点
         private int _lastFileCount = -1;   // 用来判断"刚放进来新东西"，自动滚到可见
-        private int _lastClipCount = -1;
+        private int _lastClipPush;         // 上次刷新看到的 ClipboardStore.PushVersion（满额后条数不变，不能靠条数判断新记录）
 
         private bool _visible;
         private bool _built;
@@ -117,6 +117,7 @@ namespace Island
             _ctx = context;
             _shelf = context.Shelf;
             _clip = context.Clipboard;
+            _lastClipPush = _clip != null ? _clip.PushVersion : 0;
             _width = Theme.ExpandedWidth - Theme.PanelPaddingX * 2;
             _tab = _ctx.Settings != null ? Math.Max(0, Math.Min(1, _ctx.Settings.ShelfTab)) : 0;
             _clearArmed = false;
@@ -930,10 +931,20 @@ namespace Island
             bool enabled = _clip != null && _clip.Enabled;
             int n = _clip == null ? 0 : _clip.Items.Count;
             int maxFirst = Math.Max(0, n - ClipRows);
+
+            // 有新记录（新复制，或旧条目被重新提到最前）就把最新一条滚进可见范围。
+            // 不能靠"条数变多"判断：未固定满 30 条后 n 一直是 30，旧逻辑会停在原来的滚动位置，
+            // 新记录插在顶部却看不到。固定项不占名额但排在前面，必要时滚过固定区让新记录露出来。
+            int pushVersion = _clip == null ? 0 : _clip.PushVersion;
+            if (pushVersion != _lastClipPush && enabled)
+            {
+                int newest = 0;
+                while (newest < n && _clip.Items[newest].Pinned) newest++;
+                if (newest < n) _clipFirst = newest < ClipRows ? 0 : Math.Min(newest, maxFirst);
+            }
+            _lastClipPush = pushVersion;
+
             _clipFirst = Math.Max(0, Math.Min(_clipFirst, maxFirst));
-            // 有新记录（最前面插入）就回到顶部；首次构建不动
-            if (_lastClipCount >= 0 && n > _lastClipCount) _clipFirst = 0;
-            _lastClipCount = n;
 
             _clipList.Children.Clear();
 
