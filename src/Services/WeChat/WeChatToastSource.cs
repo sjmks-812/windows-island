@@ -201,7 +201,7 @@ namespace Island
                 {
                     rows++;
                     WeChatMessage msg = ParseToast(ColumnText(stmt, 0), ColumnText(stmt, 1));
-                    if (msg != null) Log.Write("微信通知源：样例命中 会话=" + msg.Chat + " 正文=" + msg.Text);
+                    if (msg != null) Log.Write("微信通知源：样例命中（会话 / 正文不写日志）");
                 }
                 Log.Write("微信通知源：样例解析完成，共 " + rows + " 条 toast");
             }
@@ -243,7 +243,7 @@ namespace Island
                 || handler.IndexOf("wechat", StringComparison.OrdinalIgnoreCase) >= 0;
 
             if (DumpAll)
-                Log.Write("toast 解析：app=" + app + " handler=" + handler + " texts=" + string.Join(" | ", texts));
+                Log.Write("toast 解析：app=" + app + " handler=" + handler + " texts_count=" + texts.Count + "（文本内容不写日志）");
 
             if (!isWeChat) return null;
             if (texts.Count < 2) return null;

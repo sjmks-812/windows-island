@@ -8,8 +8,8 @@ Windows Island 是一个**单进程、单顶层窗口**的 C# / WPF 桌面应用
 
 - **一个置顶、不抢焦点、透明背景的分层窗口**，承载收起态胶囊、细线、展开面板、提示条与吉祥物「盯盯」；
 - **全部界面用 C# 代码构建**（没有 `App.xaml`，没有 XAML 文件；`Island.csproj` 关闭了默认 `ApplicationDefinition`，只编译 `src/**/*.cs`）；
-- **数据全部来自本机**：任务进度经 `GET /status` 来自本地桥接（默认 `http://127.0.0.1:8787/status`）；性能走 Win32 / PDH / DXGI；蓝牙设备与电量走 `bthprops` + SetupAPI 设备属性；微信提醒走窗口信号 + 通知中心只读副本；剪贴板 / 全屏 / 托盘 / 自启走系统 API；
-- **不引入 NuGet 包、不使用 WinForms、不联网（除轮询本机桥接地址）**；没有后台服务 / 驱动 / 注入；
+- **数据全部来自本机**：任务进度经 `GET /status` 来自本机桥接（默认 `http://127.0.0.1:8787/status`）；真实 DSH 桥接 [`bridge/bridge.mjs`](../bridge/bridge.mjs) 随仓库交付，只读 `DSH_HOME`（默认 `%USERPROFILE%\.dsh`）的会话日志 / 花费账本 / 工作区映射，并可选复用本机 `dsh-cost-meter` 计价；性能走 Win32 / PDH / DXGI；蓝牙设备与电量走 `bthprops` + SetupAPI 设备属性；微信提醒走窗口信号 + 通知中心只读副本；剪贴板 / 全屏 / 托盘 / 自启走系统 API；
+- **不引入 NuGet 包、不使用 WinForms、不联网（除轮询本机桥接地址）**；没有后台服务 / 驱动 / 注入（按需以 `node` 启动一个独立的只读桥接进程，由用户或应用自动拉起）；
 - 窗口大小按设置算一次（展开宽度 + 阴影留白；高度取「行数上限 × 行高」与性能页固定内容高的较大值），**不做逐帧/逐页 resize**；内容切换通过几何动画 + 不透明度 + 裁剪外位移完成。
 
 ## 2. 启动与单实例
@@ -61,15 +61,24 @@ src/Common/
   PetModel.cs / PowerStatus.cs / ShelfModel.cs / IslandPosition.cs / IslandNotice.cs
   Native.cs                     全部 Win32 P/Invoke（窗口、托盘、菜单、显示器、前台进程、资源释放等）
   UiKit.cs / ShadowFactory.cs / Log.cs / PerfProbe.cs / WeChatVisual.cs
+bridge/
+  bridge.mjs                    真实 DSH 桥接（独立 Node 22.15+ 进程；只读 DSH 日志/账本 → 127.0.0.1:8787/status）
+  README.md                     数据来源 / 可选 dsh-cost-meter / 环境变量 / 排障
+  start-bridge.cmd              Windows 双击启动（默认 8787；ASCII-only 批处理）
+examples/
+  mock-bridge.mjs               合成演示桥接（零依赖；只读 tests/fixtures；不读真实数据）
+tests/
+  bridge.mjs                    真实桥接的合成 DSH_HOME 自动化测试（多帧 zstd / 增量 / 花费分支）
 ```
 
-工具与测试：`examples/mock-bridge.mjs`（演示桥接）；`tests/fixtures/`、`tests/checks.mjs`、`tests/SMOKE.md`；`.tools/verify.mjs`（5 个自动化回归 case）、`.tools/build-tools.mjs`（编译 Shot/Mouse 辅助工具）、`.tools/dev.mjs`、`.tools/launch.mjs`、`.tools/make-icon.ps1`。
+工具与测试：`bridge/`（真实桥接，`Island.csproj` 构建时复制到输出 `bridge\`）；`examples/mock-bridge.mjs`（合成演示桥接）；`tests/fixtures/`、`tests/checks.mjs`、`tests/bridge.mjs`、`tests/SMOKE.md`；`.tools/verify.mjs`（5 个自动化回归 case）、`.tools/build-tools.mjs`（编译 Shot/Mouse 辅助工具）、`.tools/dev.mjs`、`.tools/launch.mjs`、`.tools/make-icon.ps1`。
 
 ## 4. 数据流
 
 ```
-Bridge GET /status（或 ISLAND_MOCK 文件）
-        │  BridgeClient（1s；离线 2s；Poke 立即拉一次）
+bridge/bridge.mjs（只读 DSH_HOME 日志/账本/workspace + 可选本机 dsh-cost-meter）
+  或 examples/mock-bridge.mjs（合成演示） / ISLAND_MOCK 文件 / 其它兼容桥接
+        │  GET http://127.0.0.1:8787/status（1s 轮询；离线 2s 重试；Poke 立即拉一次）
         ▼
  StatusSnapshot ──► IslandWindow.Render
         │              ├─ 收起层：任务胶囊文案 / 状态色 / 完成动画
@@ -118,7 +127,8 @@ FullscreenWatcher（1s）──► IslandWindow：细线 / 恢复 / 事件弹出
 
 ## 8. 轮询、调度与资源
 
-- **桥接**：1 秒轮询；失败后离线快照 + 2 秒重试；展开时 `Poke()` 立即取一次（同刻只允许一个在飞）；`ISLAND_BRIDGE_URL` 可覆盖地址；自定义地址时不自动拉起本地桥接；默认地址下连续离线 2 次会尝试 `StartBridge()` 一次。
+- **桥接（客户端）**：1 秒轮询；失败后离线快照 + 2 秒重试；展开时 `Poke()` 立即取一次（同刻只允许一个在飞）；`ISLAND_BRIDGE_URL` 可覆盖地址；自定义地址时不自动拉起本地桥接；默认地址下连续离线 2 次会尝试 `StartBridge()` 一次。`ResolveBridgeScript()` 顺序：`ISLAND_BRIDGE_DIR`（目录或脚本；设了无效不回落）→ `%LOCALAPPDATA%\WindowsIsland\bridge\bridge.mjs` → 程序目录 `bridge\bridge.mjs`（构建产物 / 便携）→ 仓库根 `bridge\bridge.mjs`（从 `bin\Release\net10.0-windows` 运行时）；用 `node "<script>"`、`CreateNoWindow` 启动，找不到只写日志。
+- **内置真实 DSH 桥接（`bridge/bridge.mjs`）**：独立 Node 22.15+ 进程（zlib zstd）；只读 `DSH_HOME/sessions/<ws>/session-*/*.jsonl.zstd`（多帧 zstd，按帧切分并缓存 offset/size/mtime 做增量）、`storages/cost-meter/ledger.json`、`storages/workspace.json`；动态加载本机 `dsh-cost-meter` 的 `replaySessionRecords` + `costFromSamples`（缺失 / 旧版 / 抛错仅影响花费字段）；每 2 秒 `refreshSnapshot()`，`GET/HEAD /status` 直接返回缓存；只监听 `ISLAND_BRIDGE_HOST:ISLAND_BRIDGE_PORT`（默认 `127.0.0.1:8787`）；`ISLAND_BRIDGE_DEBUG=1` 摘要只含状态 / 步数 / 工具数，不打印标题。协议细节见 [docs/bridge-protocol.md](bridge-protocol.md)，桥接说明见 [bridge/README.md](../bridge/README.md)。
 - **性能**：`PerfHub` 统一调度 —— 性能页可见时全量采样（1 秒；进程排行 2 秒），收起态显示性能胶囊时轻量采样；都不可见即停。GPU 计数器在后台预热（首次 1–3 秒），避免展开瞬间卡顿。PDH 多实例名必须在 `FreeHGlobal` 前复制为字符串，否则可能访问违例。
 - **无线设备**：仅无线页可见、或收起态显示性能胶囊 / 细线时按 4 秒轮询；电量扫描最小间隔 10 秒；都不可见即 `Stop()`。
 - **剪贴板**：事件驱动（`AddClipboardFormatListener` + `WM_CLIPBOARDUPDATE`），不轮询；同条只留一条、未固定 ≤30、固定 ≤20、单条 ≤4000 字；程序自己写剪贴板（复制会话 ID / 剪贴板再复制）要打标记跳过，避免自激；`COMException` 记录后吞掉。
@@ -147,7 +157,8 @@ FullscreenWatcher（1s）──► IslandWindow：细线 / 恢复 / 事件弹出
 
 实现层面坚持「最小读取、只读优先、按需启用、可关闭」：
 
-- 桥接数据只用于显示，不落盘；写盘的只有设置文件（含可选剪贴板明文）、日志、通知库临时副本；
+- 桥接数据只用于显示；`bridge/bridge.mjs` 只读 DSH 文件，不持久化快照；应用写盘的只有设置文件（含可选剪贴板历史明文、置物架路径）、运行日志（已脱敏：不写任务标题 / 提示正文 / 微信会话 / 发送人 / 正文 / 设备名；仍含状态、路径、布局 / 排查信息）、通知中心库只读临时副本；
+- 微信消息历史仅在内存；蓝牙设备名 / 电量仅内存展示；调试日志（`ISLAND_DEBUG_WECHAT=toast`、`ISLAND_BRIDGE_DEBUG=1`）也不写标题 / 正文；公开粘贴日志 / 截图前仍需检查路径、机器名与 UA 等；
 - 剪贴板 / 微信 / 无线设备 / 性能都可在设置关闭或随页面不可见自动停；
 - 不注入、不解密、不 OCR、不发送本地数据；唯一出站请求是 `GET` 桥接地址；
 - 详见 [README · 隐私与安全边界](../README.md#隐私与安全边界) 与 [SECURITY.md](../SECURITY.md)。改动涉及新数据源 / 新网络请求 / 新持久化时，必须在 PR 里明确说明并更新文档。
@@ -155,5 +166,6 @@ FullscreenWatcher（1s）──► IslandWindow：细线 / 恢复 / 事件弹出
 ## 12. 测试入口
 
 - `node tests/checks.mjs`：数据 / 演示桥接零依赖自检；
+- `node tests/bridge.mjs`：真实 `bridge/bridge.mjs` 的合成 DSH_HOME 测试（多帧 zstd、增量追加、审批 / 提问 / 暂停、无插件 / 新版拆分 / 旧版 / 坏插件降级；不读真实 `.dsh`）；
 - `node .tools/build-tools.mjs` + `node .tools/verify.mjs`：自动化 UI 回归（5 case，需交互式 Windows 桌面）：启动配置一致性、窗口几何、性能页高度、切页时序、设置导出-导入-恢复默认往返；断言与证据见 [docs/testing.md](testing.md)；
 - `tests/SMOKE.md`：人工冒烟清单；`docs/configuration.md`：全部设置项与环境变量。

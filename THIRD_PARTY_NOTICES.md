@@ -2,7 +2,7 @@
 
 本项目 **Windows Island** 自身以 [MIT 许可证](LICENSE) 发布（Copyright (c) 2026 sjmks-812）。
 
-## 岛仔 · Daozai
+## Daozai（xiaotang-daozai）
 
 - **上游项目**：[Renly1994/xiaotang-daozai](https://github.com/Renly1994/xiaotang-daozai)（Rust + egui 的 Windows 桌面信息岛）
 - **许可**：MIT License
@@ -41,9 +41,10 @@ SOFTWARE.
 ## 运行时与开发工具
 
 - **.NET 10 / WPF / Windows Desktop Runtime**：Microsoft，MIT License；作为运行与构建环境使用，不随本仓库分发其源代码。
-- **Node.js**：仅用于运行演示桥接 `examples/mock-bridge.mjs` 与测试脚本（需用户自行安装），不随仓库分发；Node.js 采用其自身的 MIT 风格许可证。
+- **Node.js**：用于运行真实 DSH 桥接 `bridge/bridge.mjs`（需 22.15+，推荐 24 LTS）、演示桥接 `examples/mock-bridge.mjs` 与测试脚本；需用户自行安装，不随仓库分发；Node.js 采用其自身的 MIT 风格许可证。
+- **DeepSeek Harness（DSH）与 `dsh-cost-meter`**：本仓库的 `bridge/bridge.mjs` 只读取用户本机 DSH 生成的会话日志 / 账本 / 工作区数据的既有格式，并可选地动态加载用户本机已安装的 `dsh-cost-meter` 插件的 `lib` 模块（`backfill.js`、`turn-cost.js`）来复用其计价函数；本仓库**不包含** DSH、`dsh-cost-meter` 的源代码、价格表、凭据或真实会话数据，也不对其分发或授权。`dsh-cost-meter` 若由你另行安装 / 修改 / 分发，请遵守其自身许可；没有该插件时桥接除本轮花费字段外的功能照常。
 - 本项目未引用任何 NuGet 包；运行时仅依赖 .NET 10 框架自带程序集、Windows 系统库（Win32 / PDH / DXGI / SetupAPI / winsqlite3 等，均为操作系统组件）。
 
 ## 名称与商标
 
-DeepSeek、DeepSeek Harness（DSH）等名称与商标归其权利人所有。本项目是独立的社区开源项目，与 Daozai 上游、DeepSeek 官方均无隶属、赞助、合作或背书关系；对 DSH 生态的兼容仅指通过公开的本机 HTTP 桥接协议交换任务进度 JSON。
+DeepSeek、DeepSeek Harness（DSH）、dsh-cost-meter 等名称与商标归其权利人所有。本项目是独立的社区开源项目，与 Daozai 上游、DeepSeek 官方均无隶属、赞助、合作或背书关系；对 DSH 生态的兼容仅指：`bridge/bridge.mjs` 只读解析用户本机 DSH 产生的会话日志 / 账本 / 工作区数据、动态复用用户本机安装的 `dsh-cost-meter` 计价函数，并通过公开的本机 HTTP `/status` 协议向客户端提供任务进度 JSON。

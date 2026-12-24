@@ -6,6 +6,31 @@
 
 （暂无）
 
+## [1.1.0] - 2026-12-24
+
+**真实 DSH 进度桥接随仓库交付**：别人克隆 / 下载 CI 产物并运行 `Island.exe`，即可显示本机 DeepSeek Harness（DSH）的真实任务进度，而不是只有客户端与合成演示。
+
+### 新增
+
+- **内置真实桥接 `bridge/bridge.mjs`**（原外部桥接迁入并统一为 Windows Island DSH Bridge）：只读本机 `DSH_HOME`（默认 `%USERPROFILE%\.dsh`）的 `sessions/**/session*.jsonl.zstd`（多帧 zstd JSONL 事件，按帧切分 + 增量读取）、`storages\cost-meter\ledger.json`（币种 / 汇率 / 今日总额）、`storages\workspace.json`（工作区标题），在 `127.0.0.1:8787` 提供 `GET/HEAD /status`（schema 1）；完整保留 716 行原始逻辑（running/idle/paused、待审批 / 待回答、current/recent/counts、多帧增量等）。
+- **可选 `dsh-cost-meter` 计价**：自动在 `<DSH_HOME>\profiles\*\node_modules\dsh-cost-meter\lib` 或 `ISLAND_COST_METER_LIB` 查找，并动态加载其 `replaySessionRecords` / `costFromSamples` 给出本轮花费、Plan 等值与 `turn_plan_priced`；未安装 / 旧版 / 加载或计价失败时只影响花费字段，不崩溃；插件代码不随仓库分发。
+- **构建随包复制**：`Island.csproj` 将 `bridge\bridge.mjs`、`README.md`、`start-bridge.cmd` 复制到输出目录 `bridge\`；从仓库或 CI artifact 运行 `Island.exe` 时，离线自动启动 / 菜单「启动桥接」可直接找到同目录桥接。
+- **桥接环境变量**（新名，替代旧的个人脚本前缀）：`ISLAND_BRIDGE_PORT`（默认 8787）、`ISLAND_BRIDGE_HOST`（默认 127.0.0.1）、`ISLAND_BRIDGE_DEBUG`、`ISLAND_BRIDGE_HOSTNAME`（覆盖 `/status.host`）、`ISLAND_COST_METER_LIB`；`DSH_HOME` 保持。改端口时客户端同时设 `ISLAND_BRIDGE_URL`。
+- **`bridge/README.md` 与 `bridge/start-bridge.cmd`**：公开的数据来源、可选插件、环境变量、HTTP 行为、口径与排障；通用 ASCII 批处理启动器（默认 8787）。
+- **`tests/bridge.mjs`（72 checks）**：在临时目录构造合成 DSH_HOME（4 个合成会话、多帧 zstd、synth 账本 / workspace、假 `dsh-cost-meter`），以随机端口启动真实 `bridge/bridge.mjs`，覆盖 running / idle / paused、待审批（approval）与待回答（question）、多帧读取 + 追加增量、无插件（花费 null）/ 新版 Plan 拆分 / 旧版无拆分 / 坏插件降级、HTTP 行为与调试日志不含标题；不读取真实 `.dsh`。CI 新增 `setup-node@v4`（Node 24）并运行该测试。
+
+### 变更
+
+- 版本 `1.1.0`；README（中文 + 英文摘要）、`docs/bridge-protocol.md`、`docs/architecture.md`、`docs/configuration.md`、`docs/testing.md`、`tests/SMOKE.md` 更新为「仓库自带真实 DSH 桥接；演示桥接仅合成 / 可选」。
+- 客户端 `StartBridge` 的注释与找不到脚本时的日志文案更新为仓库自带 `bridge\bridge.mjs`。
+- **运行日志脱敏**：`island.log` 的「状态 ->」只记录状态（可选 `(性能胶囊)`），不再写任务标题；任务完成动画日志不再写标题；提示条日志不写标题 / 正文 / 设备名；微信日志（含 `ISLAND_DEBUG_WECHAT`）不写窗口标题 / 会话 / 发送人 / 正文，toast 样例只记数量；桥接调试仅输出计数与状态。配合文档的隐私承诺。
+
+### 说明
+
+- 真实 DSH 桥接依赖 Node.js 22.15+（内置 zstd；推荐 24 LTS）与 `node` 在 PATH；未安装 Node 时应用仍可用，仅任务进度显示「桥接未启动」。
+- 真实桥接不随仓库分发凭据、真实 DSH 日志或真实 `/status`；`tests/fixtures` 与 `tests/bridge.mjs` 的数据全部合成。桥接默认无认证，仅适合回环地址；真实 `/status` 与桥接日志按敏感数据处理。
+- `dsh-cost-meter` 与 DSH 本身不随本仓库分发；见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+
 ## [1.0.0] - 2026-12-24
 
 首个公开开源版本（MIT）。在作者本地长期迭代的基础上，面向公开发布做了隐私与工程整理。
@@ -47,5 +72,5 @@
 
 ### 说明
 
-- 真实任务进度仍由外部的本机桥接提供；本仓库不包含真实桥接实现，也不包含任何真实任务数据。
+- 1.0.0 仅含客户端与合成演示桥接，真实 DSH 桥接尚未随仓库分发（1.1.0 起已内置 `bridge/bridge.mjs`）；任何版本都不包含真实任务数据。
 - 当前版本未提供已签名安装包；请从源码构建或使用 CI 产物。

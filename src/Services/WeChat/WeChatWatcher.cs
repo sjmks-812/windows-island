@@ -110,7 +110,7 @@ namespace Island
             if (lParam == IntPtr.Zero) return;
             if (!WeChatNative.IsWeChatWindow(lParam)) return;
 
-            if (Debug) Log.Write("微信：命中任务栏闪烁 class=" + WeChatNative.ClassOf(lParam) + " title=" + WeChatNative.TitleOf(lParam));
+            if (Debug) Log.Write("微信：命中任务栏闪烁 class=" + WeChatNative.ClassOf(lParam) + "（窗口标题不写日志）");
             Emit(new WeChatMessage
             {
                 Id = "flash:" + lParam.ToInt64().ToString("X") + ":" + DateTime.Now.Ticks,
@@ -147,7 +147,7 @@ namespace Island
                     {
                         Native.RECT rc;
                         Native.TryGetWindowRect(kv.Key, out rc);
-                        Log.Write("微信：新窗口 class=" + kv.Value + " title=" + WeChatNative.TitleOf(kv.Key)
+                        Log.Write("微信：新窗口 class=" + kv.Value + "（窗口标题不写日志）"
                             + " rect=" + rc.Left + "," + rc.Top + " " + rc.Width + "x" + rc.Height
                             + " vis=" + Native.IsVisible(kv.Key) + " 判定=" + (popup ? "弹窗" : "忽略"));
                     }
@@ -176,7 +176,7 @@ namespace Island
             for (int i = found.Count - 1; i >= 0; i--)   // 老 → 新，保证最新的在前
             {
                 WeChatMessage msg = found[i];
-                if (Debug) Log.Write("微信：通知中心 toast 会话=" + msg.Chat + " 发送人=" + msg.Sender + " 正文=" + msg.Text);
+                if (Debug) Log.Write("微信：通知中心 toast 已解析（会话 / 发送人 / 正文不写日志，含正文=" + msg.HasContent + "）");
                 if (_store.TryUpgradeRecent(msg, UpgradeWindowSeconds)) continue;
                 Emit(msg, "通知中心");
             }
@@ -214,7 +214,7 @@ namespace Island
 
             _lastEmit = now;
             _store.Add(message);
-            Log.Write("微信新消息（" + reason + "）：" + message.Title + " / " + message.Detail);
+            Log.Write("微信新消息（" + reason + "）：已接收（含正文=" + message.HasContent + "，标题 / 发送人 / 正文不写日志）");
             Action<WeChatMessage> handler = Arrived;
             if (handler != null) { try { handler(message); } catch (Exception ex) { Log.Error("WeChatWatcher.Arrived", ex); } }
         }

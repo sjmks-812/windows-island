@@ -1,14 +1,14 @@
 # 桥接协议（`GET /status`，schema 1）
 
-Windows Island 的**任务进度**不直接读取任何 Agent 运行时的内部文件，而是轮询一个本地 HTTP 桥接：
+Windows Island 的**任务进度**通过本地 HTTP 桥接读取：应用不直接解析任何 Agent 运行时的内部文件，只轮询一个本机只读 `GET /status` 接口：
 
 ```
 GET http://127.0.0.1:8787/status
 ```
 
-桥接负责把任务会话、当前动作、待审批 / 提问、本轮花费等整理成下面的 JSON。本文档是协议的唯一公开说明；[`examples/mock-bridge.mjs`](../examples/mock-bridge.mjs) 是一个完整可运行的演示实现。
+桥接负责把任务会话、当前动作、待审批 / 提问、本轮花费等整理成下面的 JSON。本文档是协议的公开说明；**本仓库自带真实 DSH 桥接** [`bridge/bridge.mjs`](../bridge/bridge.mjs)（见第 4 节与 [`bridge/README.md`](../bridge/README.md)），并附带一个零依赖合成演示实现 [`examples/mock-bridge.mjs`](../examples/mock-bridge.mjs)（第 5 节）。
 
-> 本仓库**不包含**真实桥接实现。应用在无桥接时仍可正常使用系统性能、置物架 / 剪贴板、无线设备、设置等功能；任务进度显示为「桥接未启动」。仓库自带的 `tests/fixtures/*.json` 与演示桥接全部是**合成数据**。
+> 应用在无桥接时仍可正常使用系统性能、置物架 / 剪贴板、无线设备、设置等功能；任务进度显示为「桥接未启动」。仓库自带的 `tests/fixtures/*.json`、`tests/bridge.mjs` 的合成 DSH_HOME 与演示桥接全部是**合成数据**；真实 DSH 会话日志、任务标题与真实 `/status` 不进仓库。
 
 ## 1. 连接与轮询行为
 
@@ -34,6 +34,8 @@ GET http://127.0.0.1:8787/status
 4. 从仓库 `bin\Release\net10.0-windows` 运行时，仓库根目录 `bridge\bridge.mjs`。
 
 `node` 必须在 `PATH` 中。找不到时只写日志、不弹窗；仓库自带的 `examples/mock-bridge.mjs` 不会被自动探测。
+
+> 真实桥接 `bridge/bridge.mjs` 由 `Island.csproj` 在构建时复制到输出目录 `bridge\`；从仓库或 CI 产物运行 `Island.exe` 时第 3 条（程序目录 `bridge\bridge.mjs`）即可找到它。真实桥接需要 Node.js **22.15+**（内置 zstd；推荐 24 LTS）。其余查找规则不变；`ISLAND_BRIDGE_DIR` 设了但无效时不会回落（避免误启其它桥接）。
 
 ## 2. 响应结构
 
@@ -84,8 +86,8 @@ GET http://127.0.0.1:8787/status
 |---|---|---|---|
 | `schema` | int | 推荐 | 协议版本，当前为 `1`；解析器不强制校验，但请保持 `1` |
 | `generated_at` | epoch ms | 推荐 | 快照生成时间；当前版本解析但不用于计算等待时长（等待用本机时钟与 `since`） |
-| `host` | string | 可选 | 生成快照的机器标识；解析但不显示，建议用中性名（如 `demo-pc`），勿放敏感主机名 |
-| `money` | object | 推荐 | `symbol` 用于金额前缀（如 `¥`）；`currency`、`exchange_rate` 解析但当前不显示 |
+| `host` | string | 可选 | 生成快照的机器标识；解析但当前界面不显示。真实桥接默认取 `os.hostname()`（可用 `ISLAND_BRIDGE_HOSTNAME` 覆盖，如演示 / 测试用 `demo-pc`）；因该字段含真实机器名，真实 `/status` 请勿公开粘贴 |
+| `money` | object | 推荐 | `symbol` 用于金额前缀（如 `¥`）；`currency`、`exchange_rate` 解析、当前只用于把账本 USD 折算为 `turn_cost*` 展示值。真实桥接从账本 `config` 读取（缺省 USD / `$` / 1） |
 | `agents` | array | 是 | 会话 / 任务列表；为空表示无任务 |
 
 ### 2.2 `agents[]`
@@ -165,9 +167,56 @@ GET http://127.0.0.1:8787/status
 - 当前 `schema` 值为 `1`；**新增字段应是可选的、有安全缺省值的**；不要改变已有字段的类型 / 单位；
 - 迁移期可同时提供新旧字段（如 `turn_cost` 与 Plan 字段并存），由应用按 2.4 的优先级选择；
 - 若未来需要破坏性变更，请使用新的 `schema` 值并在文档中说明；应用端目前不校验 `schema`，会尽力按 schema 1 解析；
-- `tests/checks.mjs` 会校验四个 fixture 的字段与场景约束；修改协议时请同步更新本文档、fixtures、`tests/checks.mjs` 与 `docs/configuration.md`（若涉及环境变量）。
+- `tests/checks.mjs` 会校验四个 fixture 的字段与场景约束；`tests/bridge.mjs` 构造合成 DSH_HOME 对真实 `bridge/bridge.mjs` 做字段 / 状态 / 审批与提问 / 多帧增量 / 花费分支回归。修改协议时请同步更新本文档、fixtures、`tests/checks.mjs`、`tests/bridge.mjs`（涉及真实桥接时）与 `docs/configuration.md`（若涉及环境变量）。
+- DSH 真实桥接当前按本机观察到的 `session.v4.jsonl.zstd` 多帧 zstd JSONL 事件、账本与 `workspace.json` 结构解析；DSH 升级若改变格式，可能需要同步更新 `bridge/bridge.mjs` 与 `tests/bridge.mjs`（用合成夹具，不复制真实日志）。未知事件类型会被忽略，缺失 / 畸形字段尽量降级而不崩溃。
 
-## 4. 演示桥接 `examples/mock-bridge.mjs`
+## 4. 仓库自带真实 DSH 桥接 `bridge/bridge.mjs`
+
+[`bridge/bridge.mjs`](../bridge/bridge.mjs) 是随仓库交付的真实桥接；[`bridge/README.md`](../bridge/README.md) 给使用 / 排障，[`bridge/start-bridge.cmd`](../bridge/start-bridge.cmd) 可双击启动（默认 8787）。构建时由 `Island.csproj` 复制到输出目录 `bridge\`。
+
+### 4.1 只读数据来源
+
+| 来源 | 路径（相对 `DSH_HOME`，默认 `%USERPROFILE%\.dsh`） | 用途 |
+|---|---|---|
+| DSH 会话日志 | `sessions\<工作区>\session-*\*.jsonl.zstd`（常见 `session.v4.jsonl.zstd`） | 多帧拼接的 zstd 压缩 JSONL 事件；按帧切分、逐行解析后推导状态 / 步数 / 动作 / 审批与提问 / `counts` / `recent` / 本轮 usage 样本 |
+| 花费账本 | `storages\cost-meter\ledger.json` | `config`（币种 / `symbol` / `exchangeRate`）→ `money`；当日 `cost` → `cost_day_total*` |
+| 工作区映射 | `storages\workspace.json` | `tables.workspaces[*].path → title` → `workspace_name`（缺失时回退路径 basename） |
+| 可选 `dsh-cost-meter` | 自动探测 `profiles\<profile>\node_modules\dsh-cost-meter\lib`，或 `ISLAND_COST_METER_LIB` 指定的 `lib` | 动态 `import()` 其 `backfill.js`（`replaySessionRecords`）与 `turn-cost.js`（`costFromSamples`），给出 `turn_cost*`、`turn_plan_cost*`、`turn_plan_priced`；不随本仓库分发 |
+
+- 只读：不写 DSH 文件、不改配置、不注入 DSH 进程、不发起任何出站请求；仅监听默认 `127.0.0.1:8787`（无认证）。
+- 找不到 `dsh-cost-meter` / 旧版缺少 `apiCost`、`calls` / 计价抛错时，只影响花费字段（`null` / `false`），其余进度字段照常，不崩溃。
+- 会话列出条件：文件 mtime 与最后事件都在最近 24 小时内、至少发生过 `turn/start` 或 `step/start`；按 `last_event_at` 降序，最多 6 个（`MAX_AGENTS = 6`）；`recent` 最多 4 条。
+
+### 4.2 状态与字段推导
+
+- `state`：`turn/end` 已收尾（且不早于本轮开始）→ `idle`；有未返回的 `tool/call` 或未决定的审批 → `running`；最后事件在 15 分钟内 → `running`；本轮未收尾且超过 15 分钟无事件 → `paused`（DSH 可能已退出）。
+- `pending`：`approval/asked`（未对应 `approval/decided`）→ `approval`（`tool` = `toolName`、`detail` = `reason` 摘要、`count` = 并发审批数），优先于提问；否则挂起的 `ask_user_question` 工具调用 → `question`（`detail` = 问题文本）。`/status` 只报告待确认事项，桥接不会替用户批准 / 回答。
+- `current`：有挂起工具调用时取最后一个的动作摘要（如 `执行命令` / `npm run deploy`）；否则运行中为 `等待模型输出`，暂停为 `会话中断`，空闲为 `空闲`。
+- `model` / `model_provider`：最近一次 `assistant/message` 或 `request/header` 的模型与 DSH provider id（如 `deepseek-official`、`deepseek-account`、`opencode-go`）；只代表最近一次调用。
+- 金额：`*_usd` 为账本 / 计价原始 USD；`turn_cost`、`turn_plan_cost`、`cost_day_total` 按 `money` 折算为展示币种（保留 4 位）。`turn_plan_cost*` 表示本轮订阅用量的按模型价 API 等值（`cost - apiCost`），不是现金扣款，也不等于 DSH「本会话」累计；**金额在插件返回 `apiCost` / `calls` 拆分时给出，是否可展示由 `turn_plan_priced`（全部 Plan 调用已核价）决定**；旧版插件无拆分时两个 Plan 字段为 `null`。客户端只在 `turn_plan_priced == true` 且两个 Plan 字段齐全时显示 Plan 等值。
+- `/status` 请求返回最近一次快照缓存（桥接每 2 秒刷新，`GET` 不触发重算）。
+
+### 4.3 环境变量（桥接侧）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `ISLAND_BRIDGE_PORT` | `8787` | 监听端口；改端口时客户端同时设 `ISLAND_BRIDGE_URL` |
+| `ISLAND_BRIDGE_HOST` | `127.0.0.1` | 监听地址；不建议改到非回环 |
+| `DSH_HOME` | `%USERPROFILE%\.dsh`（`os.homedir()`） | DSH 配置目录 |
+| `ISLAND_COST_METER_LIB` | 自动探测 | `dsh-cost-meter` 的 `lib` 目录 |
+| `ISLAND_BRIDGE_DEBUG` | 未设置 | `1` 时输出刷新摘要（会话数 / 焦点状态 / 步数 / 工具数、请求 UA）与错误，不打印任务标题 |
+| `ISLAND_BRIDGE_HOSTNAME` | `os.hostname()` | 覆盖 `/status.host`（演示 / 测试 / 不暴露机器名） |
+
+### 4.4 真实桥接的 HTTP 行为
+
+- `GET` / `HEAD /status`：`200`，`application/json; charset=utf-8`，`Cache-Control: no-store`，带 `content-length`；
+- `GET` / `HEAD` 其它路径：`200` 纯文本一行说明（只读进度接口，无页面 / `/poke`）；
+- 其它方法（如 `POST`）：`405`，正文 `GET only`；
+- 只监听配置的 `ISLAND_BRIDGE_HOST` / `ISLAND_BRIDGE_PORT`；无认证、无 CORS 头。
+
+> 真实桥接的 stdout/stderr 与应用日志都按敏感信息处理：应用运行日志不再记录任务标题 / 提示正文 / 微信会话与正文；但 DSH 目录路径、机器名、请求 UA 可能出现在桥接启动 / 调试输出里。真实 `/status` 含任务标题、工作区路径、审批原因 / 提问文本，请勿公开粘贴。
+
+## 5. 演示桥接 `examples/mock-bridge.mjs`
 
 零依赖 Node 18+ 脚本，仅监听 `127.0.0.1`，不读写用户数据、不访问外网。它读取 `tests/fixtures/<scenario>.json`，并把其中所有时间戳平移到**当前时刻**（保留相对间隔），因此「已等待 42s」「最近动作」等看起来是实时的。
 
@@ -197,7 +246,7 @@ $env:ISLAND_BRIDGE_URL = 'http://127.0.0.1:18787/status'
 
 不想起 HTTP 服务时，`$env:ISLAND_MOCK = '<JSON 文件绝对路径>'` 可让 `BridgeClient` 直接读文件作为快照（字段格式完全相同，跳过 HTTP；时间戳不会自动平移）。
 
-## 5. 实现一个真实桥接（最小清单）
+## 6. 实现兼容桥接（最小清单）
 
 1. 在 `127.0.0.1:8787` 起一个 HTTP 服务，`GET /status` 返回 UTF-8 JSON，`Content-Type: application/json`；
 2. 至少为每个活跃会话提供：`session_id`、`title`、`state`、`model`、`turn`、`step`、`counts`、`last_event_at`、`current`、`pending`、`money`；
@@ -205,12 +254,12 @@ $env:ISLAND_BRIDGE_URL = 'http://127.0.0.1:18787/status'
 4. 花费：官方按量填 `turn_cost`；外部通道填 `model_provider`（非 `deepseek*`）；只有确认本轮订阅调用全部核价时才填 `turn_plan_priced: true` 与两个 Plan 字段；
 5. 不要返回真实凭据、文件全文、密钥或与界面无关的隐私；`title` / `detail` 会显示在桌面悬浮层上，请控制长度并避免把整段敏感内容塞进去；
 6. 只监听回环地址；如果你必须跨机 / 加认证，请自行确保传输安全并让用户显式设置 `ISLAND_BRIDGE_URL`；
-7. 可在 `bridge.mjs` 中按需要实现 `POST /poke`（应用目前不调用；预留给需要「立即刷新」语义的桥接）。
+7. 应用不调用 `/poke`；`POST /poke` 仅演示桥接实现，真实 `bridge/bridge.mjs` 不提供（其它 `GET/HEAD` 路径返回纯文本说明、其它方法 405）。
 
 > 提示：应用对 `/status` 文本只做 JSON 解析与界面展示，不执行其中的任何指令 / 脚本 / HTML；把异常长的字段、畸形 JSON 当作常见输入处理（返回 4xx / 截断文本）能获得更好的界面体验。
 
-## 6. 安全注意
+## 7. 安全注意
 
 - 协议默认无认证，依赖**回环地址**隔离；不要在不可信网络暴露 8787；
 - `ISLAND_BRIDGE_URL` 是用户显式配置，可指向其它地址；远程地址的数据同样会出现在桌面悬浮层与任务行中，请自担信任风险；
-- 桥接日志与应用日志都应视为敏感数据（可能包含任务标题 / 审批原因 / 工作区名）；公开贴出前请脱敏。
+- 真实桥接的 `/status`、调试输出与应用日志都应视为敏感数据（`/status` 含任务标题 / 审批原因 / 提问 / 工作区名 / host；启动与调试日志含 DSH 目录路径 / 机器名）；公开贴出前请脱敏。应用运行日志已脱敏（不写标题、提示正文、微信会话 / 正文 / 设备名）。

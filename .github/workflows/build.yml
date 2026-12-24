@@ -22,9 +22,18 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: Fixture & mock-bridge checks (no build required)
         shell: pwsh
         run: node tests/checks.mjs
+
+      - name: Real DSH bridge tests (synthetic DSH_HOME, no real ~/.dsh)
+        shell: pwsh
+        run: node tests/bridge.mjs
 
       - name: Build Release
         shell: pwsh

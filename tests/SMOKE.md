@@ -1,18 +1,31 @@
 # 冒烟清单（手工）
 
-每次改动 UI / 交互 / 数据源后按相关项过一遍；自动化覆盖见 [`docs/testing.md`](../docs/testing.md)。**请用合成数据**（`tests/fixtures`、`examples/mock-bridge.mjs`）与临时设置目录，别把真实任务 / 剪贴板 / 设备信息写进截图或 Issue。
+每次改动 UI / 交互 / 数据源后按相关项过一遍；自动化覆盖见 [`docs/testing.md`](../docs/testing.md)。**说明 / 截图 / Issue 一律用合成数据**（`tests/fixtures`、`examples/mock-bridge.mjs`、`ISLAND_MOCK`）；真实 DSH 数据仅用于本机第 0 节的端到端核对，别把真实任务标题 / 路径 / 审批内容 / `/status` / 日志 / 截图写进仓库或公开 Issue。
 
-## 准备
+## 0. 真实 DSH 桥接端到端（真实数据，可选）
+
+前置：本机运行过 DSH 并留有最近 24 小时会话日志（默认 `%USERPROFILE%\.dsh`，或 `DSH_HOME`）；Node.js 22.15+（推荐 24 LTS，`node -v`）；已 `dotnet build Island.csproj -c Release`。
+
+- [ ] 构建输出含真实桥接：`bin\Release\net10.0-windows\bridge\bridge.mjs`（与 `bridge\bridge.mjs` 同哈希）；`bridge\README.md`、`bridge\start-bridge.cmd` 也在同目录。
+- [ ] `node bridge\bridge.mjs`（或后台运行）→ 控制台打印 `Windows Island · DSH 工作进度桥接已启动：http://127.0.0.1:8787/status`；日志出现 `[cost] 已加载 dsh-cost-meter：…`（本机装有插件时）。`Invoke-RestMethod http://127.0.0.1:8787/status` 返回 `schema: 1`、`provider: "dsh"`、至少 1 个 `state: "running"` 的会话（**只检查字段 / 数量，别把返回原文发出来**）；未装 `dsh-cost-meter` 时费用字段为 `null` / `false` 但其它字段齐全；`GET /` 纯文本、`POST /status` 405。
+- [ ] 启动 `Island.exe`（不设 `ISLAND_BRIDGE_URL`）：若桥接尚未启动，默认地址连续离线 2 次后会尝试 `node` 启动程序目录 `bridge\bridge.mjs`（或托盘 / 右键「启动桥接」）；恢复后收起胶囊 / 进度页出现真实运行中任务与当前动作（只看本机，不截图公开）；点一行默认复制 `session_id`（剪贴板历史写入的是真实 ID，自行清除）。
+- [ ] 停掉桥接 → 显示「桥接未启动」胶囊、盯盯 Worried；重启桥接后自动恢复（≤2 秒）。场景如 `状态 -> 运行中`，`island.log` 不含任务标题 / 提示正文 / 微信内容。
+- [ ] 非默认配置：`$env:ISLAND_BRIDGE_PORT='17887'; node bridge\bridge.mjs`（另开终端）+ `$env:ISLAND_BRIDGE_URL='http://127.0.0.1:17887/status'` 启动岛，确认同一真实快照可显示；`DSH_HOME` 指向实际目录（若不在默认位置）；`ISLAND_COST_METER_LIB` 指向 `dsh-cost-meter\lib` 时日志显示从指定目录加载。
+- [ ] 调试：`ISLAND_BRIDGE_DEBUG=1` 时桥接日志只输出 `agents=N focus_state=… step=… tools=…` 与请求 UA，不含标题 / 审批原因 / 问题正文；真实 `/status`、桥接 stdout、`island.log` 都按敏感数据对待。
+- [ ] 隐私回读：`node tests\bridge.mjs`、`node tests\checks.mjs` 通过（合成 DSH_HOME；不读真实 `.dsh`）。
+
+## 准备（合成演示，A–K 清单均使用）
 
 ```powershell
 dotnet build Island.csproj -c Release
+# 先停掉正在占用 8787 的真实桥接（真实桥接与演示桥接二选一；或用 --port 18787 + ISLAND_BRIDGE_URL）
 node examples\mock-bridge.mjs --scenario multi          # 终端 A（默认 8787，multi 场景）
 $env:ISLAND_SETTINGS_DIR = Join-Path $env:TEMP 'island-smoke'
 # 终端 B（想保留真实设置时再设；否则直接用真实设置也只需一次备份）
 .\bin\Release\net10.0-windows\Island.exe
 ```
 
-需要 `idle` / `pending` / `question` 场景时，重启 mock（`--scenario idle|pending|question`）；或设置 `ISLAND_MOCK` 为 fixture 文件（时间戳不平移）。端口 8787 被真实桥接占用时见 [README · 用演示桥接体验](../README.md#用演示桥接体验无需真实-agent)。
+需要 `idle` / `pending` / `question` 场景时，重启 mock（`--scenario idle|pending|question`）；或设置 `ISLAND_MOCK` 为 fixture 文件（时间戳不平移）。端口 8787 被真实桥接占用时见 [README · 用演示桥接体验](../README.md#用演示桥接体验可选无需真实-dsh)。
 
 ## A. 收起 / 展开 / 钉住
 

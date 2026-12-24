@@ -749,7 +749,8 @@ namespace Island
                 if (key != _lastLogKey)
                 {
                     _lastLogKey = key;
-                    Log.Write("状态 -> " + _collapsedText.Text + " (" + stateText + ")");
+                    // 日志只记状态，不写任务标题 / 提示正文（桥接数据与微信内容不落盘）
+                    Log.Write("状态 -> " + stateText + (_minimal ? " (性能胶囊)" : ""));
                 }
             }
             catch (Exception ex)
@@ -847,7 +848,7 @@ namespace Island
 
             if (!_flashTick.IsEnabled) _flashTick.Start();
             try { _pet.ReactHappy(); } catch (Exception ex) { Log.Error("PetHappy", ex); }
-            Log.Write("任务完成动画: 右侧对勾（保留 " + _collapsedText.Text + "）" + (finishedIds.Count > 1 ? " ×" + finishedIds.Count : ""));
+            Log.Write("任务完成动画: 右侧对勾" + (finishedIds.Count > 1 ? " ×" + finishedIds.Count : ""));
         }
 
         private void FlashTick()
@@ -1197,7 +1198,7 @@ namespace Island
             _noticeTimer.Stop();
             _noticeTimer.Interval = TimeSpan.FromMilliseconds(ms);
             _noticeTimer.Start();
-            Log.Write(notice.Tag + "提示：" + notice.Title + " " + notice.Detail);
+            Log.Write(notice.Tag + "提示：已显示（标题 / 内容 / 设备名不写日志）");
         }
 
         /// <summary>
@@ -3023,9 +3024,9 @@ namespace Island
         }
 
         /// <summary>
-        /// 启动用户自己的桥接（右键菜单 / 托盘菜单的「启动桥接」；桥接连续离线时也会尝试一次）。
-        /// 仓库不内置真实桥接实现：请用 ISLAND_BRIDGE_DIR 指向含 bridge.mjs 的目录，
-        /// 或把脚本放到 %LOCALAPPDATA%\WindowsIsland\bridge\（详见 docs/bridge-protocol.md）。
+        /// 启动 DSH 桥接（右键菜单 / 托盘菜单的「启动桥接」；桥接连续离线时也会尝试一次）。
+        /// 仓库自带真实桥接 bridge/bridge.mjs（构建时复制到程序目录 bridge\）；也可用
+        /// ISLAND_BRIDGE_DIR 指向含 bridge.mjs 的目录 / 脚本（详见 docs/bridge-protocol.md）。
         /// </summary>
         private void StartBridge()
         {
@@ -3034,8 +3035,8 @@ namespace Island
                 string script = ResolveBridgeScript();
                 if (script == null)
                 {
-                    Log.Write("未找到 bridge.mjs：请设置环境变量 ISLAND_BRIDGE_DIR 指向桥接目录，"
-                        + "或放到 %LOCALAPPDATA%\\WindowsIsland\\bridge\\bridge.mjs；演示可用 node examples/mock-bridge.mjs");
+                    Log.Write("未找到 bridge.mjs：仓库自带的 bridge\\bridge.mjs 随构建复制到程序目录；"
+                        + "请重新构建或用 ISLAND_BRIDGE_DIR 指向含 bridge.mjs 的目录；演示可用 node examples/mock-bridge.mjs");
                     return;
                 }
                 string workDir = System.IO.Path.GetDirectoryName(script);

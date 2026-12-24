@@ -163,7 +163,7 @@ UTF-8 JSON；顶层字段：
 
 ## 4. 环境变量（全量）
 
-所有变量均为**进程级**（PowerShell 示例：`$env:NAME='value'; .\bin\...\Island.exe`；清除：`Remove-Item Env:NAME`）。**日常使用不需要设置任何变量**；除前四个外均为调试 / 截图 / 自动化用途，正式运行不要设。
+所有变量均为**进程级**（PowerShell 示例：`$env:NAME='value'; .\bin\...\Island.exe`；清除：`Remove-Item Env:NAME`）。日常使用一般只需 `ISLAND_BRIDGE_URL` / `ISLAND_BRIDGE_DIR`（客户端侧）与 `DSH_HOME`、`ISLAND_BRIDGE_PORT` / `ISLAND_COST_METER_LIB`（桥接侧）；其余为调试 / 截图 / 自动化用途，正式运行不要设。
 
 ### 4.1 常用 / 集成
 
@@ -171,8 +171,16 @@ UTF-8 JSON；顶层字段：
 |---|---|---|
 | `ISLAND_BRIDGE_URL` | http(s) 绝对地址 | 覆盖桥接 `/status` 地址；默认 `http://127.0.0.1:8787/status`。非法值回退默认；设置后会禁用「离线自动启动桥接」，手动菜单「启动桥接」仍按 `ISLAND_BRIDGE_DIR` 等规则查找 |
 | `ISLAND_BRIDGE_DIR` | 目录或 `.mjs` 文件路径 | 「启动桥接」/ 离线自动启动时使用的桥接；目录则找其中 `bridge.mjs`；设置后只认该路径，无效即放弃 |
+| `ISLAND_BRIDGE_PORT` | 端口整数，默认 `8787` | **桥接进程**监听端口；只设它不会改客户端地址，须同时设 `ISLAND_BRIDGE_URL=http://127.0.0.1:<端口>/status` |
+| `ISLAND_BRIDGE_HOST` | 地址，默认 `127.0.0.1` | **桥接进程**监听地址；只建议回环（改非回环会把任务标题等暴露到网络） |
+| `DSH_HOME` | 目录，默认 `%USERPROFILE%\.dsh` | **桥接**读取的 DSH 配置目录（`sessions` / `storages` / `profiles`）；DSH 目录非默认位置时设置 |
+| `ISLAND_COST_METER_LIB` | 目录 | **桥接**可选的 `dsh-cost-meter\lib` 路径（自动发现失败或非标准安装时）；仅影响本轮花费 / Plan 字段 |
+| `ISLAND_BRIDGE_DEBUG` | `0` / `1` | **桥接**调试：每次刷新 / 请求输出会话数、焦点状态、步数、工具数与请求 UA，不含任务标题 |
+| `ISLAND_BRIDGE_HOSTNAME` | 字符串 | **桥接**覆盖 `/status.host`（默认 `os.hostname()`；演示 / 测试可设 `demo-pc`） |
 | `ISLAND_MOCK` | JSON 文件路径 | 不请求 HTTP，直接读取该文件作为快照（每次轮询重读，可用于实时造状态）；相对路径按程序工作目录解析，建议绝对路径 |
 | `ISLAND_SETTINGS_DIR` | 目录路径 | 把设置目录指到临时 / 独立目录（自动化隔离）；不可用时回落正常逻辑 |
+
+> `ISLAND_BRIDGE_PORT` 起的六个桥接侧变量由 `bridge/bridge.mjs` 进程读取：手动启动时在当前终端设置；应用自动启动桥接时继承 `Island.exe` 的环境。真实桥接需要 Node.js 22.15+（内置 zstd；推荐 24 LTS），构建时会随 `bridge\` 复制到程序目录；详细说明见 [`bridge/README.md`](../bridge/README.md) 与 [`docs/bridge-protocol.md`](bridge-protocol.md)。
 
 ### 4.2 启动 / 截图 / 调试
 

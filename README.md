@@ -11,7 +11,7 @@
 
 **一眼看任务进度、系统性能、置物架 / 剪贴板、蓝牙设备电量与微信提醒**；纯本地运行，默认不联网：任务进度只轮询本机 `127.0.0.1:8787` 的桥接，其余数据全部来自本机 Win32 / PDH / DXGI 与 `%LOCALAPPDATA%`。无 Electron、无第三方 NuGet 包，全部界面由 C# 代码构建（没有 XAML）。
 
-> 任务进度来自可选的**本机桥接**（协议见 [`docs/bridge-protocol.md`](docs/bridge-protocol.md)）。仓库不绑定特定 Agent 运行时，自带一个零依赖的合成演示桥接 [`examples/mock-bridge.mjs`](examples/mock-bridge.mjs) —— 不接真实任务也能完整体验界面。
+> **仓库自带真实 DSH 桥接 [`bridge/bridge.mjs`](bridge/bridge.mjs)**：只读本机 DeepSeek Harness（DSH）的会话日志与花费账本，`Island.exe` 同目录 `bridge\` 随构建产出、离线时自动启动；本机若装有 `dsh-cost-meter`，本轮花费 / Plan 等值也按 DSH 同口径计算（协议见 [`docs/bridge-protocol.md`](docs/bridge-protocol.md)，桥接说明见 [`bridge/README.md`](bridge/README.md)）。如果没装 DSH、或只想看界面，另带零依赖合成演示桥接 [`examples/mock-bridge.mjs`](examples/mock-bridge.mjs)。
 
 ## 截图
 
@@ -44,7 +44,7 @@
 - 会跟着光标看、眨眼、发呆打瞌睡，动一下鼠标就醒；
 - 7 种状态（Awake / Curious / Waking / Happy / Worried / Dozing / Sleeping）与 12 组表情；**待审批 / 桥接离线**会担心（大小眼 + 感叹号），**任务完成**会随机播一组开心表情；
 - 设置 → 行为可整体关掉；运行期只在画面真正变化时重绘，尽量省 CPU；
-- 设计与状态/表情体系参考了开源项目 **岛仔 · Daozai**（MIT），详见[致谢](#致谢与第三方)。
+- 设计与状态/表情体系参考了开源项目 **Daozai**（[xiaotang-daozai](https://github.com/Renly1994/xiaotang-daozai)，MIT），详见[致谢](#致谢与第三方)。
 
 ### 展开态：多页面板
 
@@ -120,7 +120,8 @@ CPU / 显卡 / 内存三张主卡（大数字 + 点阵仪表 + 小折线 + 核�
 - **Windows 10 / 11（64 位）**；WPF 界面与功能仅支持 Windows；
 - 从源码构建：**.NET 10 SDK**（含 Windows Desktop 组件；`net10.0-windows`）；
 - 运行构建产物：**.NET 10 Desktop Runtime**（或使用 SDK 自带运行时）；
-- 可选：**Node.js 20.11+**（推荐 22 / 24 LTS）—— 仅用于演示桥接、测试脚本与 `.tools/*.mjs` 工具；其中 `examples/mock-bridge.mjs` 与 `tests/checks.mjs` 只依赖 `node:http` 等内置模块，Node 18+ 即可运行；应用本体不依赖 Node；
+- **Node.js 22.15+**（推荐 24 LTS）：真实 DSH 桥接 `bridge\bridge.mjs` 需要 Node 内置的 zstd（`zlib.zstdCompressSync` / `zstdDecompressSync`），并且自动启动依赖 `node` 在 `PATH` 中。没有 Node 时应用本体仍可运行（任务进度显示「桥接未启动」，其余功能可用）；`examples/mock-bridge.mjs` 与 `tests/checks.mjs` 只需 Node 18+；`.tools/*.mjs` 工具需 Node 20.11+；
+- 可选：本机 **DSH（DeepSeek Harness）** 跑过任务并保留会话日志（默认 `%USERPROFILE%\.dsh`，可用 `DSH_HOME` 指定）；可选 `dsh-cost-meter` 插件（只影响本轮花费 / Plan 字段，未安装时其它进度照常）；
 - 蓝牙设备页需要系统有蓝牙适配器；没有时页面显示空状态。
 
 ## 快速开始
@@ -143,11 +144,11 @@ node .tools\dev.mjs stop    # 结束 Island.exe
 
 首次启动会生成 `%LOCALAPPDATA%\WindowsIsland\settings.json`。右键胶囊或托盘图标可打开设置、拖动位置、退出。
 
-> 没有启动桥接时，岛会显示"桥接未启动"的胶囊；系统性能、置物架 / 剪贴板、无线设备、设置等仍然可用，只是任务进度没有数据。想直接看完整效果，用下面的演示桥接。
+> **真实进度会自动接上**：构建会把 `bridge\`（`bridge.mjs` 等）复制到 `bin\Release\net10.0-windows\bridge\`。启动 `Island.exe` 后，若默认地址连续离线 2 次且未设置 `ISLAND_BRIDGE_URL`，程序会用 `node` 自动启动程序目录 `bridge\bridge.mjs`（监听 `127.0.0.1:8787`），随后轮询到真实 DSH 进度。也可先手动运行 `node bridge\bridge.mjs` 或双击 `bridge\start-bridge.cmd`。没有 Node / 未找到桥接时，岛显示"桥接未启动"胶囊，系统性能、置物架 / 剪贴板、无线设备、设置等仍可用；排查见 [`bridge/README.md`](bridge/README.md) 或改用下面的合成演示桥接。
 
-## 用演示桥接体验（无需真实 Agent）
+## 用演示桥接体验（可选，无需真实 DSH）
 
-演示桥接是一个零依赖 Node 脚本：在本机 `127.0.0.1:8787` 返回 `tests/fixtures/` 里的合成数据，并把时间戳平移到当前时刻（等待时长、最近动作看起来是实时的）。**不含任何真实任务或私人数据。**
+演示桥接是一个零依赖 Node 脚本：在本机 `127.0.0.1:8787` 返回 `tests/fixtures/` 里的合成数据，并把时间戳平移到当前时刻（等待时长、最近动作看起来是实时的）。**不含任何真实任务或私人数据。** 它只用于体验界面 / 测试；运行真实 DSH 进度时请用上文的 `bridge\bridge.mjs`，二者都占用 8787，不要同时启动（或按下面换端口 + `ISLAND_BRIDGE_URL`）。
 
 ```powershell
 # 终端 A：启动演示桥接（默认场景 multi：3 个运行中任务）
@@ -170,18 +171,22 @@ node examples\mock-bridge.mjs
 - `--delay <毫秒>` 可模拟慢响应；`--help` 查看全部参数；`/poke` 返回 `{"ok":true}`（本应用不调用，留给需要"立即刷新"语义的桥接实现）；
 - 不想起服务也可以直接把 JSON 文件当快照：`$env:ISLAND_MOCK = 'D:\demo\fixtures\multi.json'`，再启动 `Island.exe`。
 
-## 接入真实任务进度
+## 接入真实 DSH 任务进度（仓库自带桥接）
 
-应用默认轮询 `GET http://127.0.0.1:8787/status`（可用 `ISLAND_BRIDGE_URL` 改为其他本机地址）。**本仓库不包含真实桥接实现**；任何能周期性产出协议 JSON 的本地程序都可以接上，协议详见 [`docs/bridge-protocol.md`](docs/bridge-protocol.md)，最小可用样例见 [`tests/fixtures/multi.json`](tests/fixtures/multi.json)。
+应用默认轮询 `GET http://127.0.0.1:8787/status`（可用 `ISLAND_BRIDGE_URL` 改为其他本机地址）。**真实 DSH 桥接随仓库交付**：[`bridge/bridge.mjs`](bridge/bridge.mjs)、说明 [`bridge/README.md`](bridge/README.md)、双击启动 [`bridge/start-bridge.cmd`](bridge/start-bridge.cmd)。
 
-点托盘 / 右键菜单的「启动桥接」时，程序按以下顺序找并 `node` 启动一个 `bridge.mjs`：
+- **数据来源（只读）**：默认 `DSH_HOME=%USERPROFILE%\.dsh` 下的 `sessions\**\session*.jsonl.zstd`（多帧 zstd 压缩 JSONL 事件）、`storages\cost-meter\ledger.json`（币种 / 汇率 / 今日总额）、`storages\workspace.json`（工作区标题）；不写 DSH 文件、不联网、只监听 `127.0.0.1:8787`（无认证，勿暴露到不可信网络）。
+- **本轮花费**：自动在本机 DSH profiles 中寻找 `dsh-cost-meter\lib`（或用 `ISLAND_COST_METER_LIB` 指定），复用其 `replaySessionRecords` + `costFromSamples` 给出 `turn_cost`、Plan 等值与 `turn_plan_priced`；找不到 / 旧版 / 加载失败时只影响花费字段（`null` / `false`），其余进度照常。`dsh-cost-meter` 不随本仓库分发，见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- **自动启动**：构建会把 `bridge\` 复制到 `Island.exe` 同目录；默认地址连续离线 2 次且未设 `ISLAND_BRIDGE_URL` 时，程序按以下顺序找脚本并以 `node "<script>"` 后台启动一次；点托盘 / 右键菜单「启动桥接」可手动触发。找不到只记日志、不弹窗。
 
-1. 环境变量 `ISLAND_BRIDGE_DIR`（指向含 `bridge.mjs` 的目录，或直接指向 `.mjs` 文件）；
-2. `%LOCALAPPDATA%\WindowsIsland\bridge\bridge.mjs`；
-3. 程序所在目录的 `bridge\bridge.mjs`（便携部署）；
-4. 从仓库 `bin\Release\net10.0-windows` 运行时，仓库根目录的 `bridge\bridge.mjs`。
+  1. `ISLAND_BRIDGE_DIR`（含 `bridge.mjs` 的目录，或直接指向 `.mjs`；设置后**只**认该路径，无效不回落）；
+  2. `%LOCALAPPDATA%\WindowsIsland\bridge\bridge.mjs`；
+  3. 程序所在目录 `bridge\bridge.mjs`（构建产物自带 / 便携部署）；
+  4. 从仓库 `bin\Release\net10.0-windows` 运行时，仓库根目录的 `bridge\bridge.mjs`。
 
-桥接连续离线 2 次（且未自定义 `ISLAND_BRIDGE_URL`）时也会自动尝试启动一次；找不到只记日志，不弹窗。`node` 需要能在 PATH 中找到。
+- **手动启动**：`node bridge\bridge.mjs` 或双击 `bridge\start-bridge.cmd`；看到 `Windows Island · DSH 工作进度桥接已启动：http://127.0.0.1:8787/status` 即就绪。
+- **桥接环境变量**（在启动桥接的终端 / 进程设置；自动启动继承 `Island.exe` 的环境）：`ISLAND_BRIDGE_PORT`（默认 `8787`；改端口时客户端同时设 `ISLAND_BRIDGE_URL`）、`ISLAND_BRIDGE_HOST`（默认 `127.0.0.1`）、`DSH_HOME`、`ISLAND_COST_METER_LIB`、`ISLAND_BRIDGE_DEBUG=1`（只输出状态 / 计数，不含标题）、`ISLAND_BRIDGE_HOSTNAME`（覆盖 `/status.host`）。完整表见 [`docs/configuration.md`](docs/configuration.md)。
+- **接入其它兼容桥接**：任何按 [`docs/bridge-protocol.md`](docs/bridge-protocol.md) 周期性返回 JSON 的本地程序都可以经 `ISLAND_BRIDGE_URL` 接上（例如 `examples/mock-bridge.mjs`）；协议最小样例见 [`tests/fixtures/multi.json`](tests/fixtures/multi.json)。
 
 ## 配置与数据
 
@@ -202,26 +207,31 @@ node examples\mock-bridge.mjs
 |---|---|
 | `ISLAND_BRIDGE_URL` | 覆盖桥接 `/status` 地址（默认 `http://127.0.0.1:8787/status`）；用于换端口的演示 / 其他本机桥接 |
 | `ISLAND_BRIDGE_DIR` | 托盘「启动桥接」要启动的目录（含 `bridge.mjs`）或脚本文件 |
+| `ISLAND_BRIDGE_PORT` / `ISLAND_BRIDGE_HOST` | 桥接自身监听端口（默认 `8787`）/ 地址（默认 `127.0.0.1`）；改端口时同步设 `ISLAND_BRIDGE_URL` |
+| `DSH_HOME` | 桥接读取的 DSH 配置目录（默认 `%USERPROFILE%\.dsh`） |
+| `ISLAND_COST_METER_LIB` | 可选：指定 `dsh-cost-meter\lib` 目录（自动发现失败或非默认位置时） |
+| `ISLAND_BRIDGE_DEBUG` / `ISLAND_BRIDGE_HOSTNAME` | 可选：桥接调试日志（状态 / 计数，不含标题）/ 覆盖 `/status.host`（默认机器名） |
 | `ISLAND_MOCK` | 不请求 HTTP，直接读指定 JSON 文件作为快照（演示 / 截图 / 回归） |
 | `ISLAND_SETTINGS_DIR` | 把设置目录指向临时目录（自动化 / 隔离调试，避免污染真实配置） |
 | `ISLAND_INSTANCE_SUFFIX` | 让测试实例与正在运行的正式实例共存（单实例互斥名加后缀） |
 | `ISLAND_PAGE` / `ISLAND_FORCE_EXPAND` | 启动时直接切到某页 / 强制展开（`progress` / `perf` / `shelf` / `wireless` / `messages`） |
 
-更多调试 / 截图用变量（`ISLAND_DEBUG_*`、`ISLAND_TEST_*`）集中列在 [`docs/configuration.md`](docs/configuration.md)，正式使用不需要设置。
+`ISLAND_BRIDGE_PORT` 起的桥接侧变量由桥接进程读取（自动启动时继承 `Island.exe` 的环境，手动启动时在当前终端设置）；更多调试 / 截图用变量（`ISLAND_DEBUG_*`、`ISLAND_TEST_*`）集中列在 [`docs/configuration.md`](docs/configuration.md)，正式使用不需要设置。
 
 ## 隐私与安全边界
 
 **这是一个纯本机桌面工具：没有账号、没有遥测、没有自动更新、没有云端，也没有任何统计上报。** 唯一的网络访问是轮询本机桥接地址（默认 `127.0.0.1:8787`）；把 `ISLAND_BRIDGE_URL` 改成远程地址属于用户自选行为。
 
+- **DSH 桥接（`bridge/bridge.mjs`）**：只读本机会话日志、花费账本与工作区映射；不写 DSH 文件、不改 DSH 配置、不注入 DSH 进程、不发起任何出站网络请求；仅在回环地址提供无认证的 `GET /status`（内容含任务标题、工作区路径、当前动作、审批原因 / 提问、花费与 `host`）；不要改到非回环地址或暴露到不可信网络；`ISLAND_BRIDGE_DEBUG=1` 的调试输出只含会话数 / 状态 / 步数 / 工具数，不打印标题；`ISLAND_BRIDGE_HOSTNAME` 可覆盖真实机器名（演示 / 截图的 `/status` 使用合成 `host`）；真实 `/status`、桥接日志与含真实任务的截图请勿公开粘贴；
 - **剪贴板历史**：只记录文本，跳过密码管理器等声明"不进入历史 / 排除格式"的内容；明文保存在本机 `settings.json`，可在设置或 `settings.json` 的 `clipboard` 节点关闭 / 清空；请把 `settings.json` 当作敏感文件对待；
 - **置物架**：只存绝对路径，不复制文件、不上传；文件移动 / 复制只在你把它拖出时由系统执行；
-- **微信**：不注入、不读/解密聊天数据库、不 OCR、不截屏、不联网；只使用窗口闪烁 / 弹窗标题，以及 Windows 通知中心里由「手机连接」等系统功能写入的微信通知（只读副本）；消息历史只在内存，最多 50 条，不落盘；可关闭内容显示；
-- **蓝牙设备**：只读枚举已配对设备及系统电量，不发起扫描广播、不连接 / 断开 / 配对；设备名 / MAC 只在界面与日志中短暂出现，不额外持久化；
+- **微信**：不注入、不读/解密聊天数据库、不 OCR、不截屏、不联网；只使用窗口闪烁 / 弹窗标题，以及 Windows 通知中心里由「手机连接」等系统功能写入的微信通知（只读副本）；消息历史只在内存，最多 50 条，不落盘；日志（含 `ISLAND_DEBUG_WECHAT` 调试）不写窗口标题 / 会话 / 发送人 / 正文；可关闭内容显示；
+- **蓝牙设备**：只读枚举已配对设备及系统电量，不发起扫描广播、不连接 / 断开 / 配对；设备名 / MAC 只在界面内存展示，不写日志、不持久化（提示条日志也不写设备名）；
 - **系统性能**：只读本机计数器、磁盘 / 网络速率与进程名 / 图标；只在相关页面可见时采样；
 - **全屏检测**：读取前台窗口矩形 / 类名与进程路径（用于通用全屏判断和名单匹配），不记录窗口内容；
-- **桥接数据**：任务标题、工作区名、当前动作、待审批 / 提问文本等内容来自本机桥接 `GET /status`；应用只把它们用于显示，不落盘、不转发（`last_page` / 外观 / 置物架 / 剪贴板除外）；
+- **桥接数据**：任务标题、工作区名、当前动作、待审批 / 提问文本、花费等来自本机 `GET /status`；应用只用于显示、不上传；`island.log` 的「状态 ->」只记状态不记标题，提示条 / 完成动画 / 微信日志均不写标题 / 正文 / 设备名（仍可能含路径、状态、布局诊断）；桥接不写 DSH 文件、不持久化快照，`ISLAND_BRIDGE_DEBUG=1` 只输出计数 / 状态 / 请求 UA；`/status.host` 默认是机器名（界面不显示，可用 `ISLAND_BRIDGE_HOSTNAME` 覆盖）；
 - **凭据**：应用不保存任何 API Key / Token / 密码；桥接与模型提供方的凭据由它们自己管理；
-- **配置 / 日志**：`settings.json`、`logs` 与截图可能包含任务名、文件路径、剪贴板文本等，分享日志或截图前请自行检查 / 脱敏。
+- **配置 / 截图**：`settings.json` 与截图可能包含任务名、文件路径、剪贴板文本等；运行日志已脱敏任务标题 / 提示正文 / 微信内容 / 设备名，但仍可能含本机路径、状态与诊断信息（桥接启动 / 调试输出可能含 DSH 目录、机器名、请求 UA）。分享前请自行检查 / 脱敏。
 
 发现安全问题请按 [`SECURITY.md`](SECURITY.md) 私下报告，不要公开贴出敏感内容。
 
@@ -240,17 +250,21 @@ src/Services/*.cs               PerfSampler / PerfHub / ShelfStore / ClipboardSt
 src/Services/WeChat/*.cs        微信窗口信号 / 通知中心只读来源 / 内存存储 / 提示调度
 src/Services/Wireless/*.cs      蓝牙设备枚举 / 系统电量属性 / 轮询调度 / 通知
 src/Common/*.cs                 Theme / IslandConfig / Model / Native / AgentVisual / PetModel / ShelfModel / IslandPosition / IslandNotice 等
+bridge/bridge.mjs               真实 DSH 桥接：只读 ~/.dsh 日志/账本 + 可选 dsh-cost-meter → 127.0.0.1:8787/status
+examples/mock-bridge.mjs        合成演示桥接（可选；无真实 DSH 时体验界面）
+bridge/README.md                真实桥接的数据来源 / 环境变量 / 排障
 ```
 
-数据流：`BridgeClient`（HTTP / 可选 JSON 文件）→ `StatusSnapshot` → `IslandWindow.Render` → 收起层 / `PanelHost`；系统性能、无线设备、微信、剪贴板、全屏监听各有独立服务，按可见性启停。所有外部调用都是只读 P/Invoke / HTTP GET；写操作仅限本机设置文件、开机自启注册表项与可选的应用内动作（打开文件 / 文件夹 / 微信 / DSH 链接、置物架拖出）。
+数据流：`bridge/bridge.mjs`（读本机 DSH 日志，或演示桥接 / `ISLAND_MOCK` 文件）→ `BridgeClient` → `StatusSnapshot` → `IslandWindow.Render` → 收起层 / `PanelHost`；系统性能、无线设备、微信、剪贴板、全屏监听各有独立服务，按可见性启停。所有外部调用都是只读 P/Invoke / HTTP GET；写操作仅限本机设置文件、开机自启注册表项与可选的应用内动作（打开文件 / 文件夹 / 微信 / DSH 链接、置物架拖出）。
 
 更详细的模块职责、数据流与不可破坏的工程约束见 [`docs/architecture.md`](docs/architecture.md)；桥接协议见 [`docs/bridge-protocol.md`](docs/bridge-protocol.md)。
 
 ## 测试与验证
 
 ```powershell
-# 1) 数据 / 演示桥接自检（零依赖、不需要构建，约 1 秒）
-node tests\checks.mjs
+# 1) 数据 / 演示桥接自检 + 真实桥接合成测试（零依赖、不需要构建；约 10 秒）
+node tests\checks.mjs        # 34 项：fixtures / 隐私模式 / 演示 mock（Node 18+）
+node tests\bridge.mjs        # 72 项：合成 DSH_HOME 多帧 zstd / 审批 / 提问 / 暂停 / 花费分支（Node 22.15+）
 
 # 2) 构建（0 warning / 0 error）
 dotnet build Island.csproj -c Release
@@ -264,8 +278,9 @@ node .tools\verify.mjs        # 5 个 case：启动 / 几何 / 性能页高度 /
 ```
 
 - 演示 / 测试数据全部为**合成数据**：`tests/fixtures/{idle,multi,pending,question}.json`；`tests/checks.mjs` 会校验字段、场景覆盖与隐私模式（禁止真实路径 / 私人标识回归）；
+- `tests/bridge.mjs` 在临时目录构造**合成 DSH_HOME**（多帧 zstd 日志、账本、工作区、假 `dsh-cost-meter`）并启动真实 `bridge/bridge.mjs`，不读取真实 `.dsh`、不把真实日志 / 标题放进仓库；
 - `.tools/verify.mjs` 使用临时设置目录、不触碰真实 `%LOCALAPPDATA%\WindowsIsland\settings.json`，只断数值 / 时序、不做像素比对；断言与证据格式见 [`docs/testing.md`](docs/testing.md)；
-- CI（`.github/workflows/build.yml`）在 `windows-latest` 上执行 Release 构建 + `tests/checks.mjs`。
+- CI（`.github/workflows/build.yml`）在 `windows-latest` 上用 Node 24 执行 `tests/checks.mjs` 与 `tests/bridge.mjs`，再 Release 构建并上传包含 `bridge\` 的产物。
 
 ## 参与贡献
 
@@ -273,8 +288,8 @@ node .tools\verify.mjs        # 5 个 case：启动 / 几何 / 性能页高度 /
 
 ## 致谢与第三方
 
-- **岛仔 · Daozai**（[Renly1994/xiaotang-daozai](https://github.com/Renly1994/xiaotang-daozai)，MIT）：本项目的界面布局思路、配色参考、吉祥物「盯盯」的状态 / 表情体系与若干交互语义（滚轮切页、置物架 / 剪贴板、全屏 / 性能页布局等）致敬并参考了 Daozai；具体实现是独立的 C# / WPF 代码，仓库不包含 Daozai 的源代码或位图资源（吉祥物以矢量绘制）。其 MIT 许可证与版权声明完整收录于 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-- **DeepSeek Harness（DSH）**：任务进度桥接协议面向 DSH 风格的 Agent 会话模型设计；DeepSeek、DSH 等名称与商标归其权利人所有。本项目是独立开源项目，与 Daozai、DeepSeek 官方均无隶属、合作或背书关系。
+- **Daozai**（[Renly1994/xiaotang-daozai](https://github.com/Renly1994/xiaotang-daozai)，MIT）：本项目的界面布局思路、配色参考、吉祥物「盯盯」的状态 / 表情体系与若干交互语义（滚轮切页、置物架 / 剪贴板、全屏 / 性能页布局等）致敬并参考了 Daozai；具体实现是独立的 C# / WPF 代码，仓库不包含 Daozai 的源代码或位图资源（吉祥物以矢量绘制）。其 MIT 许可证与版权声明完整收录于 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- **DeepSeek Harness（DSH）**：`bridge/bridge.mjs` 读取本机 DSH 的会话日志与账本格式，并在本机已安装 `dsh-cost-meter` 时动态复用其计价模块（均不随本仓库分发）；DSH 及其插件、DeepSeek 等名称与商标归其权利人所有。本项目是独立开源项目，与 Daozai、DeepSeek 官方均无隶属、赞助、合作或背书关系。
 - 感谢所有开源社区的工具与文档；本项目自身采用 **MIT** 许可证。
 
 ## 许可证
@@ -285,4 +300,4 @@ node .tools\verify.mjs        # 5 个 case：启动 / 几何 / 性能页高度 /
 
 **English summary**
 
-Windows Island is a lightweight Windows desktop "dynamic island" built with C# / WPF on .NET 10: a top-anchored capsule that expands into a multi-page panel for task progress (via an optional local bridge at `http://127.0.0.1:8787/status`), live system performance, a file shelf & clipboard history, Bluetooth device battery, and WeChat notifications — with a two-eyed mascot, themes, and a multi-monitor / DPI-aware shell. Everything runs locally; there is no telemetry and no cloud. Try it with the synthetic demo bridge: `node examples/mock-bridge.mjs` then run the built `Island.exe`. See [`docs/bridge-protocol.md`](docs/bridge-protocol.md) for the bridge protocol and [`docs/architecture.md`](docs/architecture.md) for the architecture. UI and mascot design are inspired by the MIT-licensed [Daozai](https://github.com/Renly1994/xiaotang-daozai) project; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Licensed under MIT.
+Windows Island is a lightweight Windows desktop "dynamic island" built with C# / WPF on .NET 10: a top-anchored capsule that expands into a multi-page panel for task progress, live system performance, a file shelf & clipboard history, Bluetooth device battery, and WeChat notifications — with a two-eyed mascot, themes, and a multi-monitor / DPI-aware shell. Everything runs locally; there is no telemetry and no cloud. It ships a **real DeepSeek Harness (DSH) bridge** in [`bridge/bridge.mjs`](bridge/bridge.mjs): the build copies it to `bridge\` next to `Island.exe`, the app auto-starts it when offline, and it reads local DSH session logs (`~/.dsh`, or `DSH_HOME`) read-only on `127.0.0.1:8787/status`; when a local `dsh-cost-meter` plugin is installed, per-turn and Plan-equivalent costs use the same calculation. A zero-dependency synthetic demo bridge (`examples/mock-bridge.mjs`) is also included for UI trials without DSH. Node.js 22.15+ (24 LTS recommended) is required for the real bridge. See [`docs/bridge-protocol.md`](docs/bridge-protocol.md) for the protocol and [`docs/architecture.md`](docs/architecture.md) for the architecture. UI and mascot design are inspired by the MIT-licensed [Daozai](https://github.com/Renly1994/xiaotang-daozai) project; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Licensed under MIT.
