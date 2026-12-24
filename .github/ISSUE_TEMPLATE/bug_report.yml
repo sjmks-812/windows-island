@@ -1,0 +1,87 @@
+name: Bug 报告
+description: 报告可复现的问题或异常行为（请勿粘贴真实任务、剪贴板、设备或账号信息）
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先阅读 [SECURITY.md](https://github.com/sjmks-812/windows-island/blob/main/SECURITY.md)：
+        **安全漏洞不要公开报**，请走 GitHub 私密漏洞报告。
+
+        ⚠️ 请不要在 Issue 中附带真实的**任务标题 / 会话内容、工作区路径、剪贴板文本、WiFi / 蓝牙设备名或 MAC、微信消息、主机名、账号、Token 或完整 settings.json**。
+        日志与截图请先脱敏；能用 `tests/fixtures` 的合成数据或 `examples/mock-bridge.mjs` 复现最好。
+  - type: input
+    id: version
+    attributes:
+      label: 程序版本
+      description: 设置 → 关于 → 程序版本（例如 1.0.0）
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本与架构
+      placeholder: "例如 Windows 11 23H2 x64（winver 查看）"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: 启动方式
+      options:
+        - 从源码 dotnet build / .tools\dev.mjs
+        - GitHub Actions 构建产物
+        - 其他（请说明）
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关功能
+      options:
+        - 收起 / 展开 / 动画 / 拖动 / 托盘 / 全屏
+        - 任务进度 / 桥接 / 花费显示 / DSH 跳转
+        - 系统性能 / 性能胶囊
+        - 置物架 / 剪贴板
+        - 无线设备
+        - 消息 / 微信提醒
+        - 吉祥物「盯盯」/ 启动动画
+        - 设置窗口 / 配置导入导出
+        - 构建 / 测试 / 文档
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际行为；如有报错信息请贴脱敏后的关键行。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 用什么场景数据（multi / idle / pending / question / 真实桥接）、做了什么操作、期望什么结果。
+      placeholder: |
+        1. 启动 node examples\mock-bridge.mjs --scenario ...
+        2. 启动 Island.exe
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图（请先脱敏）
+      description: 设置 → 关于 → 日志文件；截图可用合成数据；删除任务名、路径、剪贴板文本、设备名 / MAC、微信内容、账号 / 主机名等。没有可留空。
+      render: text
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已阅读 SECURITY.md，并确认内容中不含真实账号、凭据、任务 / 聊天 / 剪贴板内容、个人路径、设备标识或其他敏感信息。
+          required: true
+        - label: 这不是安全漏洞（安全漏洞请走私密报告）。
+          required: true

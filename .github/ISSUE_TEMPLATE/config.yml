@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔐 报告安全漏洞（私密）
+    url: https://github.com/sjmks-812/windows-island/security/advisories/new
+    about: 请勿在公开 Issue 中披露漏洞细节或含真实数据的日志 / 截图；使用 GitHub 私密漏洞报告。
+  - name: 📖 使用说明与配置文档
+    url: https://github.com/sjmks-812/windows-island/blob/main/README.md
+    about: 先看 README（演示桥接、常用环境变量、隐私边界）与 docs/ 下的架构 / 协议 / 配置 / 测试文档。

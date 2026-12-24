@@ -1,0 +1,39 @@
+name: build-and-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows build & checks
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Fixture & mock-bridge checks (no build required)
+        shell: pwsh
+        run: node tests/checks.mjs
+
+      - name: Build Release
+        shell: pwsh
+        run: dotnet build Island.csproj -c Release --nologo
+
+      - name: Upload build artifact (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsIsland-Release
+          path: bin/Release/net10.0-windows/
+          if-no-files-found: error
+          retention-days: 14

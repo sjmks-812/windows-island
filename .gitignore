@@ -1,0 +1,37 @@
+# 本地工作日志 / 私有提示词（不进版本库）
+.worklog/
+docs/prompts/
+
+# 构建与工具产物
+.dotnet_home/
+.nuget/
+.tools/git/
+.tools/MinGit.zip
+.tools/obj/
+.tools/bin/
+out/
+bin/
+obj/
+shots/
+_probe/
+*.pid
+*.log
+
+# 本地环境 / 密钥
+.env
+.env.*
+!.env.example
+.run/
+
+# IDE / 系统杂物
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.swp
+*~
+Thumbs.db
+.DS_Store

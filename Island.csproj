@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Island</AssemblyName>
+    <RootNamespace>Island</RootNamespace>
+    <StartupObject>Island.Program</StartupObject>
+    <!-- UI 全部用 C# 代码构建，没有 App.xaml，所以关掉默认 ApplicationDefinition -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <!-- 只编译 src/ 下的源码（.tools/ 与 _probe/ 里也有 .cs） -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <ApplicationIcon Condition="Exists('assets/island.ico')">assets/island.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>Windows Island</Product>
+    <AssemblyTitle>Windows Island</AssemblyTitle>
+    <Description>轻量 Windows 贴顶灵动岛：任务进度、系统性能、置物架 / 剪贴板、蓝牙设备电量与微信消息提醒。</Description>
+    <Company>sjmks-812</Company>
+    <Authors>sjmks-812</Authors>
+    <Copyright>Copyright (c) 2026 sjmks-812</Copyright>
+    <RepositoryUrl>https://github.com/sjmks-812/windows-island</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/sjmks-812/windows-island</PackageProjectUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+  </ItemGroup>
+
+</Project>

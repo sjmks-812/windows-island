@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "generated_at": 1798084800000,
+  "host": "demo-pc",
+  "money": {
+    "currency": "CNY",
+    "symbol": "¥",
+    "exchange_rate": 7.2
+  },
+  "agents": [
+    {
+      "provider": "dsh",
+      "session_id": "session-demo-0001",
+      "workspace": "D:\\demo\\acme-api",
+      "workspace_name": "acme-api",
+      "title": "订单接口分页与排序",
+      "state": "running",
+      "model": "deepseek-flash",
+      "model_provider": "deepseek-official",
+      "turn": 3,
+      "step": 12,
+      "turn_started_at": 1798084708000,
+      "step_started_at": 1798084786000,
+      "last_event_at": 1798084758000,
+      "counts": {
+        "turns": 3,
+        "steps": 48,
+        "tools": 57
+      },
+      "turn_cost": 1.284,
+      "turn_cost_usd": 0.1783,
+      "turn_plan_cost": 0.8562,
+      "turn_plan_cost_usd": 0.1189,
+      "turn_plan_priced": true,
+      "cost_day_total": 6.42,
+      "cost_day_total_usd": 0.8917,
+      "pending": {
+        "kind": "approval",
+        "id": "demo-approval-1",
+        "since": 1798084758000,
+        "tool": "shell",
+        "detail": "准备执行 npm run build 验证打包结果，是否允许？",
+        "count": 1
+      },
+      "current": {
+        "label": "等待审批",
+        "detail": "npm run build",
+        "started_at": 1798084757000
+      },
+      "recent": [
+        {
+          "label": "执行命令",
+          "detail": "npm test -- orders",
+          "state": "succeeded",
+          "at": 1798084779000
+        },
+        {
+          "label": "编辑文件",
+          "detail": "src/orders.js",
+          "state": "succeeded",
+          "at": 1798084766000
+        },
+        {
+          "label": "读取文件",
+          "detail": "src/orders.js",
+          "state": "succeeded",
+          "at": 1798084753000
+        },
+        {
+          "label": "编辑文件",
+          "detail": "tests/orders.test.js",
+          "state": "succeeded",
+          "at": 1798084742000
+        }
+      ]
+    }
+  ]
+}

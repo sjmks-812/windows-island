@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "generated_at": 1798084800000,
+  "host": "demo-pc",
+  "money": {
+    "currency": "CNY",
+    "symbol": "¥",
+    "exchange_rate": 7.2
+  },
+  "agents": [
+    {
+      "provider": "dsh",
+      "session_id": "session-demo-0001",
+      "workspace": "D:\\demo\\acme-api",
+      "workspace_name": "acme-api",
+      "title": "订单接口分页与排序",
+      "state": "idle",
+      "model": "deepseek-flash",
+      "model_provider": "deepseek-official",
+      "turn": 3,
+      "step": 12,
+      "turn_started_at": 1798084708000,
+      "step_started_at": 1798084786000,
+      "last_event_at": 1798084791000,
+      "counts": {
+        "turns": 3,
+        "steps": 48,
+        "tools": 57
+      },
+      "turn_cost": 1.284,
+      "turn_cost_usd": 0.1783,
+      "turn_plan_cost": 0.8562,
+      "turn_plan_cost_usd": 0.1189,
+      "turn_plan_priced": true,
+      "cost_day_total": 6.42,
+      "cost_day_total_usd": 0.8917,
+      "pending": null,
+      "current": {
+        "label": "空闲",
+        "detail": "",
+        "started_at": 1798084791000
+      },
+      "recent": [
+        {
+          "label": "执行命令",
+          "detail": "npm test -- orders",
+          "state": "succeeded",
+          "at": 1798084779000
+        },
+        {
+          "label": "编辑文件",
+          "detail": "src/orders.js",
+          "state": "succeeded",
+          "at": 1798084766000
+        },
+        {
+          "label": "读取文件",
+          "detail": "src/orders.js",
+          "state": "succeeded",
+          "at": 1798084753000
+        },
+        {
+          "label": "编辑文件",
+          "detail": "tests/orders.test.js",
+          "state": "succeeded",
+          "at": 1798084742000
+        }
+      ]
+    },
+    {
+      "provider": "dsh",
+      "session_id": "session-demo-0002",
+      "workspace": "D:\\demo\\notes-web",
+      "workspace_name": "notes-web",
+      "title": "整理发布前检查清单",
+      "state": "idle",
+      "model": "deepseek-flash",
+      "model_provider": "opencode-go",
+      "turn": 1,
+      "step": 5,
+      "turn_started_at": 1798084670000,
+      "step_started_at": 1798084792000,
+      "last_event_at": 1798084774000,
+      "counts": {
+        "turns": 1,
+        "steps": 5,
+        "tools": 4
+      },
+      "turn_cost": 0.0215,
+      "turn_cost_usd": 0.003,
+      "cost_day_total": 6.42,
+      "cost_day_total_usd": 0.8917,
+      "pending": null,
+      "current": {
+        "label": "空闲",
+        "detail": "",
+        "started_at": 1798084774000
+      },
+      "recent": [
+        {
+          "label": "编辑文件",
+          "detail": "CHANGELOG.md",
+          "state": "succeeded",
+          "at": 1798084774000
+        },
+        {
+          "label": "读取文件",
+          "detail": "CHANGELOG.md",
+          "state": "succeeded",
+          "at": 1798084761000
+        },
+        {
+          "label": "执行命令",
+          "detail": "git diff --stat",
+          "state": "succeeded",
+          "at": 1798084748000
+        }
+      ]
+    },
+    {
+      "provider": "dsh",
+      "session_id": "session-demo-0003",
+      "workspace": "D:\\demo\\docs-site",
+      "workspace_name": "docs-site",
+      "title": "校对快速开始指南",
+      "state": "idle",
+      "model": "deepseek-chat",
+      "model_provider": "deepseek-account",
+      "turn": 2,
+      "step": 7,
+      "turn_started_at": 1798084590000,
+      "step_started_at": 1798084785000,
+      "last_event_at": 1798084756000,
+      "counts": {
+        "turns": 2,
+        "steps": 19,
+        "tools": 21
+      },
+      "turn_cost": 0.3421,
+      "turn_cost_usd": 0.0475,
+      "cost_day_total": 6.42,
+      "cost_day_total_usd": 0.8917,
+      "pending": null,
+      "current": {
+        "label": "空闲",
+        "detail": "",
+        "started_at": 1798084756000
+      },
+      "recent": [
+        {
+          "label": "读取文件",
+          "detail": "docs/getting-started.md",
+          "state": "succeeded",
+          "at": 1798084782000
+        },
+        {
+          "label": "编辑文件",
+          "detail": "docs/getting-started.md",
+          "state": "succeeded",
+          "at": 1798084769000
+        },
+        {
+          "label": "执行命令",
+          "detail": "npm run lint:docs",
+          "state": "succeeded",
+          "at": 1798084756000
+        }
+      ]
+    }
+  ]
+}
